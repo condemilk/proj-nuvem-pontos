@@ -1,75 +1,146 @@
-# Inspeção geométrica de nuvens de pontos — MVP
+# BIM Inspect
 
-Aplicação para carregar uma nuvem de pontos (`.xyz`, `.csv`, `.pcd` ou `.ply`) de uma parede,
-informar manualmente a largura e a altura de referência, e comparar com o que foi medido:
-largura, altura e desaprumo. O sistema registra o histórico em SQLite e exporta para CSV.
+**Sistema de inspeção geométrica de elementos construtivos a partir de nuvens de pontos.**
 
-Esta versão não usa modelos BIM/IFC, dados de demonstração, simulação ao vivo nem qualquer
-modo de alinhamento de pose: a referência é só a largura e a altura informadas pelo usuário,
-e a orientação da parede (eixos horizontal/vertical, desaprumo) é obtida diretamente da normal
-do plano ajustado por RANSAC sobre a nuvem.
+O BIM Inspect é um protótipo de software desenvolvido para auxiliar o monitoramento da qualidade dimensional na construção civil. A aplicação processa nuvens de pontos tridimensionais, identifica a superfície predominante de um elemento construtivo e compara suas dimensões medidas com valores de referência informados pelo usuário.
 
-## Executar
+O objetivo é auxiliar a identificação de divergências entre o projeto planejado (*as-planned*) e a geometria executada (*as-built*), contribuindo para o controle de qualidade e a documentação das inspeções.
 
-```bash
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+---
+
+## Funcionalidades
+
+Atualmente, o BIM Inspect oferece:
+
+- **Importação de nuvens de pontos:** leitura de arquivos nos formatos `.XYZ`, `.TXT`, `.CSV`, `.PTS`, `.PCD` e `.PLY`.
+- **Visualização tridimensional:** visualização interativa da nuvem de pontos, com rotação e zoom.
+- **Identificação de planos:** utilização do algoritmo RANSAC para identificar a superfície predominante.
+- **Extração de dimensões:** cálculo da largura, altura e desaprumo do elemento analisado.
+- **Comparação dimensional:** comparação entre as medidas extraídas da nuvem e as dimensões de referência informadas manualmente.
+- **Verificação de tolerâncias:** classificação dos resultados conforme os limites estabelecidos pelo usuário.
+- **Histórico de inspeções:** armazenamento dos resultados em banco de dados SQLite.
+- **Exportação de dados:** geração de arquivos CSV e impressão de relatórios pela interface.
+
+## Tecnologias utilizadas
+
+| Tecnologia | Aplicação |
+|---|---|
+| Python | Linguagem principal e processamento dos dados |
+| NumPy | Operações numéricas e manipulação de coordenadas |
+| SciPy | Ferramentas de processamento científico |
+| Open3D | Leitura e processamento de nuvens de pontos |
+| FastAPI | Desenvolvimento da API e comunicação entre backend e frontend |
+| Uvicorn | Servidor para execução da aplicação |
+| SQLite | Armazenamento do histórico de inspeções |
+| HTML, CSS e JavaScript | Interface gráfica e visualização 3D |
+| Pytest | Testes automatizados |
+
+---
+
+## Como funciona
+
+O processamento é organizado em etapas:
+
+1. **Importação:** o usuário carrega uma nuvem de pontos e seleciona a unidade de medida do arquivo.
+2. **Visualização:** o sistema apresenta a nuvem em um visualizador tridimensional.
+3. **Definição das referências:** o usuário informa manualmente a largura e a altura planejadas para o elemento construtivo.
+4. **Pré-processamento:** são realizadas etapas de validação e tratamento dos dados para preparar a nuvem para a análise.
+5. **Identificação da superfície:** o algoritmo RANSAC procura o plano predominante na nuvem de pontos.
+6. **Extração geométrica:** o sistema calcula as dimensões e a orientação da superfície identificada.
+7. **Comparação:** os resultados são comparados com as dimensões de referência e as tolerâncias configuradas.
+8. **Armazenamento:** quando habilitado, o resultado da inspeção é registrado no banco de dados SQLite.
+9. **Exportação:** os dados podem ser exportados em CSV ou impressos pela interface.
+
+### Indicadores analisados
+
+| Indicador | Descrição |
+|---|---|
+| Largura | Dimensão horizontal estimada do elemento |
+| Altura | Dimensão vertical estimada do elemento |
+| Desaprumo | Desvio da orientação vertical da parede |
+
+Os desvios dimensionais são calculados a partir da diferença entre o valor medido e o valor de referência. O desaprumo é apresentado como uma medida de inclinação por unidade de altura.
+
+---
+
+## Estrutura do projeto
+
+```text
+bim_inspect/
+│
+├── app/
+│   ├── db/
+│   │   └── repository.py
+│   │
+│   ├── geometry/
+│   │   ├── analyze.py
+│   │   ├── deviation.py
+│   │   ├── measures.py
+│   │   ├── planes.py
+│   │   ├── preprocess.py
+│   │   ├── synthetic.py
+│   │   └── types.py
+│   │
+│   ├── ingest/
+│   │   └── point_cloud.py
+│   │
+│   ├── static/
+│   │   ├── index.html
+│   │   ├── app.js
+│   │   ├── viewer.js
+│   │   └── style.css
+│   │
+│   └── main.py
+│
+├── tests/
+│   ├── test_geometry.py
+│   └── test_io_db.py
+│
+├── requirements.txt
+└── README.md
 ```
 
-Abra `http://127.0.0.1:8000`. Faça upload de uma nuvem, escolha a unidade, preencha largura e
-altura de referência e clique em **Analisar nuvem**.
+### Principais módulos
 
-Para executar os testes: `python -m pytest tests` (22 testes).
+- `app/main.py`: aplicação FastAPI, endpoints, recebimento de arquivos e integração dos módulos.
+- `app/ingest/point_cloud.py`: leitura, validação e conversão das nuvens de pontos para metros.
+- `app/geometry/preprocess.py`: operações de pré-processamento e limpeza dos dados.
+- `app/geometry/planes.py`: identificação e ajuste de planos utilizando RANSAC.
+- `app/geometry/measures.py`: cálculo das dimensões e do desaprumo.
+- `app/geometry/deviation.py`: comparação dos resultados com as tolerâncias.
+- `app/geometry/analyze.py`: organização do fluxo de análise geométrica.
+- `app/geometry/types.py`: estruturas de dados, referências e parâmetros geométricos.
+- `app/db/repository.py`: persistência dos resultados, consultas ao histórico e exportação CSV.
+- `app/static/`: arquivos responsáveis pela interface gráfica e pelo visualizador tridimensional.
+- `tests/`: testes automatizados para processamento geométrico, leitura de arquivos e banco de dados.
 
-## Estrutura
+---
 
-- `app/geometry/`: `preprocess` (limpeza), `planes` (RANSAC), `measures` (largura, altura,
-  desaprumo), `deviation` (aplicação de tolerâncias), `analyze` (pipeline de inspeção),
-  `synthetic` (gerador de nuvens sintéticas para os testes automatizados — sem nenhuma
-  simulação de pose/posição de sensor; a parede sintética já nasce no referencial esperado
-  pelo pipeline, com o sensor implicitamente na origem).
-- `app/ingest/point_cloud.py`: leitura e validação de arquivos de nuvem.
-- `app/db/repository.py`: persistência SQLite, histórico e exportação CSV.
-- `app/main.py`: API FastAPI.
-- `app/static/`: interface web e visualizador 3D.
+## Instalação
 
-## Premissa de orientação (importante)
+### 1. Pré-requisitos
 
-O sistema **não alinha a nuvem a nenhuma referência externa** nem recebe pose do sensor.
-Ele assume que o eixo Z da nuvem recebida já é a vertical real — ou seja, **o sensor precisa
-estar nivelado** (ou a nuvem já corrigida para isso) antes da captura. A partir disso:
+- Python 3.10 ou superior.
+- Git.
+- Pip (gerenciador de pacotes Python).
 
-- os eixos horizontal/vertical da parede são derivados automaticamente da normal do plano
-  ajustado por RANSAC e desse Z global (não é preciso informar nada sobre a pose do sensor);
-- largura, altura e desaprumo são invariantes à posição do sensor e ao giro em torno do eixo Z
-  (yaw) — só o nivelamento (roll/pitch) importa;
-- se o sensor estiver fora de nível, o desaprumo medido fica viesado por essa inclinação, sem
-  forma de o software corrigir isso sem alguma informação externa. Esse comportamento está
-  coberto pelo teste `test_sensor_must_be_level_or_plumb_is_biased`.
+### 2. Clonar o repositório
 
-## Observações sobre o processamento
+```bash
+git clone https://github.com/condemilk/proj-nuvem-pontos.git
+```
 
-- As unidades internas são metros. Selecione corretamente a unidade do arquivo no upload.
-- O limiar RANSAC é informado em milímetros na interface; define a distância máxima de um
-  ponto ao plano para ele ser considerado parte do plano dominante.
-- O algoritmo exige pelo menos 30 pontos compatíveis com o plano dominante. Se não atingir esse
-  mínimo, a mensagem de erro informa quantos pontos foram encontrados e sugere verificações.
-- Largura e altura são medidas sobre os pontos **brutos** (antes do filtro estatístico) que
-  caem sobre o plano ajustado — o filtro de outliers corrói bordas em varreduras de grade
-  regular e encurtaria as duas dimensões.
-- Se a nuvem for uma varredura em um único plano (uma linha, sem o segundo eixo), altura e
-  desaprumo ficam "n/d" e um aviso é emitido.
-- Se o plano dominante não for predominantemente vertical (ex.: piso/teto escaneado por
-  engano), um aviso é emitido; o desaprumo ainda é calculado, mas pode não ser significativo.
-- Os valores de tolerância iniciais (10 mm de dimensão, 5 mm/m de desaprumo) são provisórios;
-  defina os do projeto ou da norma aplicável.
+Acessar a pasta do projeto:
 
+```bash
+cd proj-nuvem-pontos
+```
 
-## Histórico e arquivos
+> Se o diretório do software estiver dentro de uma subpasta, entre nela antes de executar os próximos comandos.
 
-Os resultados são armazenados em `data/inspecoes.db`; os arquivos enviados ficam em
-`data/uploads/`. A exportação CSV reúne uma linha por medida de cada inspeção (3 por
-inspeção: largura, altura e desaprumo). A interface mostra, na seção "Histórico", só os
-botões **Baixar CSV** e **Imprimir relatório**; consultas por medida individual continuam
-disponíveis via API (`GET /api/history?key=plumb`, `GET /api/scans`) para uso por linha de
-comando ou uma futura tela, e são usadas diretamente pelos testes de banco de dados.
+### 3. Criar um ambiente virtual
+
+Linux / macOS:
+
+```bash
+python
