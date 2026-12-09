@@ -10,7 +10,7 @@ O objetivo é auxiliar a identificação de divergências entre o projeto planej
 
 ## Funcionalidades
 
-Atualmente, o BIM Inspect oferece:
+o  projeto atual oferece:
 
 - **Importação de nuvens de pontos:** leitura de arquivos nos formatos `.XYZ`, `.TXT`, `.CSV`, `.PTS`, `.PCD` e `.PLY`.
 - **Visualização tridimensional:** visualização interativa da nuvem de pontos, com rotação e zoom.
@@ -63,42 +63,6 @@ Os desvios dimensionais são calculados a partir da diferença entre o valor med
 
 ---
 
-## Estrutura do projeto
-
-```text
-bim_inspect/
-│
-├── app/
-│   ├── db/
-│   │   └── repository.py
-│   │
-│   ├── geometry/
-│   │   ├── analyze.py
-│   │   ├── deviation.py
-│   │   ├── measures.py
-│   │   ├── planes.py
-│   │   ├── preprocess.py
-│   │   ├── synthetic.py
-│   │   └── types.py
-│   │
-│   ├── ingest/
-│   │   └── point_cloud.py
-│   │
-│   ├── static/
-│   │   ├── index.html
-│   │   ├── app.js
-│   │   ├── viewer.js
-│   │   └── style.css
-│   │
-│   └── main.py
-│
-├── tests/
-│   ├── test_geometry.py
-│   └── test_io_db.py
-│
-├── requirements.txt
-└── README.md
-```
 
 ### Principais módulos
 
@@ -118,13 +82,8 @@ bim_inspect/
 
 ## Instalação
 
-### 1. Pré-requisitos
 
-- Python 3.10 ou superior.
-- Git.
-- Pip (gerenciador de pacotes Python).
-
-### 2. Clonar o repositório
+### 1. Clonar o repositório
 
 ```bash
 git clone https://github.com/condemilk/proj-nuvem-pontos.git
@@ -138,9 +97,168 @@ cd proj-nuvem-pontos
 
 > Se o diretório do software estiver dentro de uma subpasta, entre nela antes de executar os próximos comandos.
 
-### 3. Criar um ambiente virtual
+### 2. Criar um ambiente virtual
 
 Linux / macOS:
 
 ```bash
-python
+python3 -m venv .venv
+```
+
+Ativar o ambiente:
+
+```bash
+source .venv/bin/activate
+```
+
+Windows (PowerShell):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+### 3. Instalar as dependências
+
+Atualizar o pip:
+
+```bash
+python -m pip install --upgrade pip
+```
+
+Instalar as bibliotecas:
+
+```bash
+pip install -r requirements.txt
+```
+
+---
+
+## Executando o software
+
+Com o ambiente virtual ativado e as dependências instaladas, execute o comando na raiz da pasta do projeto:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Após iniciar o servidor, acesse:
+
+**Interface do sistema:**
+
+```text
+http://127.0.0.1:8000
+```
+
+**Documentação interativa da API:**
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+Para encerrar o servidor, pressione `CTRL + C` no terminal.
+
+O parâmetro `--reload` reinicia automaticamente o servidor quando alterações no código são detectadas. Ele é indicado durante o desenvolvimento.
+
+---
+
+### Parâmetros de análise
+
+| Parâmetro | Valor inicial | Unidade |
+|---|---:|---|
+| Tolerância dimensional | 10 | mm |
+| Tolerância de desaprumo | 5 | mm/m |
+| Limiar RANSAC | 10 | mm |
+
+**Importante:** os valores iniciais de tolerância são provisórios. Eles devem ser ajustados de acordo com as especificações do projeto e as normas técnicas aplicáveis.
+
+---
+
+## Formatos de arquivo e unidades
+
+O sistema aceita:
+
+| Formato | Descrição |
+|---|---|
+| `.XYZ` | Coordenadas tridimensionais em texto |
+| `.TXT` | Arquivo de texto contendo coordenadas |
+| `.CSV` | Dados separados por vírgulas, ponto e vírgula ou espaços |
+| `.PTS` | Arquivo de pontos em formato texto |
+| `.PCD` | Point Cloud Data, em formato ASCII ou compatível com Open3D |
+| `.PLY` | Polygon File Format, compatível com Open3D |
+
+Para os arquivos de texto, são necessárias pelo menos três colunas numéricas correspondentes às coordenadas X, Y e Z. Quando houver cabeçalho com os nomes `x`, `y` e `z`, o sistema utiliza essas colunas.
+
+As unidades disponíveis na interface são metros, centímetros e milímetros. Internamente, todas as coordenadas são convertidas para **metros**.
+
+O tamanho máximo de arquivo aceito pelo endpoint de upload é de 200 MB.
+
+---
+
+## Premissas e limitações atuais
+
+O BIM Inspect está em desenvolvimento e possui algumas premissas importantes:
+
+- As dimensões de referência são informadas manualmente pelo usuário.
+- A versão atual não realiza importação de modelos BIM ou arquivos IFC.
+- Não há alinhamento automático da nuvem de pontos com um modelo externo.
+- O sistema assume que o eixo Z da nuvem corresponde à vertical real. Portanto, o sensor deve estar nivelado durante a aquisição, ou a nuvem deve ser corrigida previamente.
+- Caso o sensor esteja inclinado, o cálculo do desaprumo pode apresentar um erro sistemático.
+- O RANSAC identifica o plano predominante, sendo necessário que a nuvem contenha pontos suficientes representando a superfície analisada.
+- A análise depende da qualidade, densidade e orientação dos pontos adquiridos.
+- Uma nuvem que represente apenas uma linha ou uma superfície incompleta pode não fornecer informações suficientes para calcular todas as dimensões.
+
+**Atenção:** os resultados são estimativas geométricas produzidas a partir dos dados de entrada. A confiabilidade das medições depende da qualidade da aquisição, da calibração do equipamento e da validação dos resultados com referências dimensionais conhecidas.
+
+---
+
+## Banco de dados e histórico
+
+O sistema utiliza SQLite para armazenar os registros das inspeções.
+
+Por padrão, os dados são organizados em:
+
+```text
+data/
+├── inspecoes.db
+└── uploads/
+```
+
+- `inspecoes.db`: banco de dados com o histórico e os resultados das inspeções.
+- `uploads/`: arquivos de nuvens de pontos enviados ao sistema e seus metadados.
+
+O histórico pode ser exportado pela interface em formato CSV. O sistema também permite configurar outro diretório de armazenamento por meio da variável de ambiente `DATA_DIR`.
+
+Exemplo em Linux/macOS:
+
+```bash
+DATA_DIR=/caminho/para/dados uvicorn app.main:app --reload
+```
+
+---
+
+
+## Melhorias futuras
+
+Algumas funcionalidades previstas para a evolução do BIM Inspect incluem:
+
+- Seleção manual de regiões de interesse na nuvem de pontos.
+- Aprimoramento dos filtros de remoção de ruídos e pontos discrepantes.
+- Redução configurável da quantidade de pontos por Voxel Downsampling.
+- Identificação e separação automática de diferentes superfícies.
+- Mapa de desvios da superfície com representação por cores.
+- Indicadores estatísticos adicionais para avaliação dos erros.
+- Indicadores de qualidade e densidade da nuvem de pontos.
+- Calibração do sistema de aquisição e correção de erros sistemáticos.
+- Relatórios PDF e comparação de inspeções realizadas em diferentes datas.
+- Integração futura com modelos BIM/IFC.
+
+---
+
+## Contexto do projeto
+
+O BIM Inspect é um projeto de desenvolvimento de protótipo voltado à aplicação de processamento de nuvens de pontos no monitoramento da qualidade geométrica na construção civil.
+
+A proposta é explorar a integração entre aquisição tridimensional de dados, processamento computacional e análise dimensional para apoiar a comparação entre o estado executado e as referências planejadas de elementos construtivos.
+
+**Repositório:** [github.com/condemilk/proj-nuvem-pontos](https://github.com/condemilk/proj-nuvem-pontos)
